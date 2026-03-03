@@ -1,36 +1,115 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Attendance App (Next.js + Tailwind + TypeScript)
 
-## Getting Started
+This app provides:
 
-First, run the development server:
+- Member registration (first name, last name, phone number, address, age)
+- Member class auto-calculation from age:
+	- Elementary: 0-9
+	- Junior: 10-15
+	- Adult: 16+
+- Attendance marking per service date/name
+- Default absence behavior for unmarked members when service is finalized
+- Export by class filter (Elementary, Junior, Adult)
+- Google Sheets persistence for member and attendance data
+- WhatsApp welfare message for absentees (via Twilio WhatsApp)
+
+## Architecture
+
+All application source code lives in `src/`.
+
+- `src/app` → Next.js UI + API controllers
+- `src/application` → use cases (application layer)
+- `src/core` → domain types, contracts, policies
+- `src/infrastructure` → Google Sheets/Twilio adapters and repository implementations
+- `src/shared` → cross-cutting utility helpers
+
+SOLID principles are enforced with dependency inversion through interfaces in `src/core/contracts.ts`.
+Implementation style is functional (factory functions and pure functions), not class-based.
+
+## TDD
+
+Unit tests are set up with Vitest.
+
+- Run tests once: `npm run test`
+- Run in watch mode: `npm run test:watch`
+
+Current tests cover policy and use-case behavior in:
+
+- `src/core/policies/__tests__`
+- `src/application/useCases/__tests__`
+
+## Implemented Patterns
+
+- Domain Model
+- Repository
+- Strategy
+- Adapter
+- Command / Use Case
+- Query Object
+- Template Method
+- Composition Root / Dependency Injection
+- Controller
+- Container + Presentational UI
+
+## 1) Setup
+
+Copy environment variables:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Fill `.env.local`:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `GOOGLE_SHEETS_SPREADSHEET_ID`
+- `GOOGLE_SERVICE_ACCOUNT_EMAIL`
+- `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` (keep escaped newlines as `\n`)
+- `TWILIO_ACCOUNT_SID`
+- `TWILIO_AUTH_TOKEN`
+- `TWILIO_WHATSAPP_FROM` (example: `whatsapp:+14155238886`)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 2) Google Sheets Preparation
 
-## Learn More
+1. Create a Google Cloud service account.
+2. Enable Google Sheets API.
+3. Share your target spreadsheet with the service account email.
+4. Put the spreadsheet ID in `.env.local`.
 
-To learn more about Next.js, take a look at the following resources:
+The app auto-creates/uses these tabs and headers:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `Members`
+- `Attendance`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 3) Run Locally
 
-## Deploy on Vercel
+```bash
+npm install
+npm run dev
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Open http://localhost:3000.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Dashboard UX
+
+- Dashboard cards for quick service stats
+- Class filtering (`All`, `Elementary`, `Junior`, `Adult`)
+- Search by name/phone
+- Paginated members table
+- Paginated attendance table
+- CSV export for filtered attendance page
+
+## 4) API Endpoints
+
+- `POST /api/members/register`
+- `GET /api/members?class=Elementary|Junior|Adult`
+- `POST /api/attendance/mark`
+- `POST /api/attendance/finalize`
+- `GET /api/attendance?serviceDate=YYYY-MM-DD&class=Elementary|Junior|Adult`
+- `GET /api/health`
+
+## 5) Important Behavior
+
+- Every attendance mark updates Google Sheets immediately.
+- Unmarked members are treated as absent when service is finalized.
+- Finalization writes absent rows and sends WhatsApp welfare messages.
+- If Twilio credentials are missing, attendance still saves, and notification status is marked as skipped.
